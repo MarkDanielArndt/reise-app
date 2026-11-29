@@ -184,6 +184,8 @@ function planCards(d) {
     h("div", { class: "row" },
       r && ext(r.gmaps, "Route in Google Maps", "btn main"),
       d.planLink && ext(d.planLink, "Link aus der Planung"))));
+  if (d.lotr.length) out.push(card("⭐ Herr der Ringe", d.lotr.map(s =>
+    h("div", {}, h("p", { html: s.html }), h("div", { class: "row" }, ext(s.nav, "In Google Maps"))))));
   if (d.stay) out.push(card("Heute Nacht",
     h("p", {}, h("b", {}, d.stay.name), " ", h("span", { class: d.stay.paid ? "pill ok" : "pill" }, d.stay.status)),
     d.stayText && h("div", { html: d.stayText }),
@@ -466,7 +468,7 @@ const svg = (tag, attrs) => {
 };
 const pathD = (pts, close) => pts.map((p, i) => { const [x, y] = proj(p); return `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`; }).join("") + (close ? "Z" : "");
 
-// spec: {routes:[{pts, dash}], points:[{at, name, here}], color}
+// spec: {routes:[{pts, dash}], points:[{at, name, here}], stars:[{at, name}], color}
 function drawMap(spec, big) {
   const M = D.map;
   const root = svg("svg", { class: big ? "map big" : "map", role: "img", "aria-label": "Karte" });
@@ -479,7 +481,7 @@ function drawMap(spec, big) {
   const marks = svg("g", {});
   root.append(marks);
 
-  const all = [...spec.routes.flatMap(r => r.pts), ...spec.points.map(p => p.at)].map(proj);
+  const all = [...spec.routes.flatMap(r => r.pts), ...spec.points.map(p => p.at), ...spec.stars.map(p => p.at)].map(proj);
   const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
   const bw = Math.max(Math.max(...xs) - Math.min(...xs), 45), bh = Math.max(Math.max(...ys) - Math.min(...ys), 45);
   const home = { x: (Math.max(...xs) + Math.min(...xs)) / 2, y: (Math.max(...ys) + Math.min(...ys)) / 2, w: bw * 1.35, h: bh * 1.25 };
@@ -510,6 +512,19 @@ function drawMap(spec, big) {
       if (!p.name) continue;
       marks.append(svg("circle", { class: p.here ? "here" : "dot", cx: x, cy: y, r: (p.here ? 7 : 4.5) * unit, "vector-effect": "non-scaling-stroke" }));
       label(x, y, p.name);
+    }
+    for (const s of spec.stars) {
+      const [x, y] = proj(s.at);
+      const corners = Array.from({ length: 10 }, (_, i) => {
+        const r = (i % 2 ? 3.8 : 9) * unit, a = i * Math.PI / 5;
+        return `${x + r * Math.sin(a)} ${y - r * Math.cos(a)}`;
+      });
+      const star = svg("path", { class: "star", d: `M${corners.join("L")}Z` });
+      const title = svg("title", {});
+      title.textContent = s.name;
+      star.append(title);
+      marks.append(star);
+      if (unit < 1.2) label(x, y, s.name, true);
     }
     if (unit < 1.2) for (const [name, lon, lat] of M.peaks) {
       const [x, y] = proj([lon, lat]), s = 4 * unit;
@@ -558,11 +573,11 @@ function fullscreen(spec) {
 
 function mapElement(d) {
   const M = D.map, r = d.route;
-  if (!r) return drawMap({ color: d.color, routes: [], points: nearby(d.here) });
+  if (!r) return drawMap({ color: d.color, routes: [], points: nearby(d.here), stars: d.lotr });
   const routes = r.segs.map(s => ({ pts: M.routes[s] }));
   if (r.side) routes.push({ pts: M.routes[r.side], dash: true });
   if (r.ferry) routes.push({ pts: M.ferry, dash: true });
-  return drawMap({ color: d.color, routes, points: r.labels.map(([k, name]) => ({ at: M.city[k], name })) });
+  return drawMap({ color: d.color, routes, points: r.labels.map(([k, name]) => ({ at: M.city[k], name })), stars: d.lotr });
 }
 // Tage ohne Fahrt: Standort mit etwas Umgebung
 function nearby(here) {
@@ -580,11 +595,14 @@ function viewMap() {
   const stops = [["Auckland", "Auckland"], ["Christchurch", "Christchurch"], ["Matamata", "Hobbiton"], ["Rotorua", "Rotorua"], ["Whakapapa", "Tongariro"], ["Wellington", "Wellington"],
     ["Motueka", "Abel Tasman"], ["Punakaiki", "Punakaiki"], ["FranzJosef", "Franz Josef"], ["Wanaka", "Wānaka"], ["TeAnau", "Te Anau"],
     ["MountCook", "Mount Cook"], ["Tekapo", "Tekapo"], ["Milford", "Milford"]];
-  const map = drawMap({ color: "#d1495b", routes, points: stops.map(([k, name]) => ({ at: M.city[k], name })) });
+  const map = drawMap({ color: "#d1495b", routes, points: stops.map(([k, name]) => ({ at: M.city[k], name })), stars: D.days.flatMap(d => d.lotr) });
   map.style.height = "55vh";
-  return [h("h1", {}, "Die Route"), map, h("p", { class: "grey" }, "Antippen zum Vergrößern. Gestrichelt: Fähre."),
+  return [h("h1", {}, "Die Route"), map, h("p", { class: "grey" }, "Antippen zum Vergrößern. Gestrichelt: Fähre. ⭐ Herr der Ringe (Namen erscheinen beim Hineinzoomen)."),
     h("div", { class: "daylist" }, order.map(d => h("a", { href: `#tag/${d.iso}`, color: d.color, onclick: () => dayMode = "plan" },
       h("b", {}, dm(d.iso)), h("span", {}, d.title, h("br"), h("span", { class: "grey" }, d.route.info))))),
+    h("h1", {}, "⭐ Herr der Ringe"),
+    h("div", { class: "daylist" }, D.days.filter(d => d.lotr.length).map(d => h("a", { href: `#tag/${d.iso}`, color: d.color, onclick: () => dayMode = "plan" },
+      h("b", {}, dm(d.iso)), h("span", {}, d.lotr.map(s => s.name).join(", "))))),
     h("p", { class: "grey" }, "Karten: Straßen © OpenStreetMap-Mitwirkende, Küstenlinien Natural Earth.")];
 }
 

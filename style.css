@@ -76,6 +76,7 @@ label.field textarea, label.field input { font-weight: 400; margin-top: 4px; }
 .map .dash { stroke-dasharray: 6 6; }
 .map .dot { fill: var(--card); stroke: var(--c); stroke-width: 2.5; }
 .map .here { fill: var(--c); stroke: #fff; stroke-width: 2.5; }
+.map .star { fill: #f4b942; stroke: #7a4f00; stroke-width: 1.2; }
 .map .peak { fill: #8a7a64; }
 .map text { fill: var(--ink); stroke: var(--land); paint-order: stroke; font-weight: 600; font-family: system-ui, sans-serif; }
 .map text.small { font-weight: 400; fill: var(--grey); }
