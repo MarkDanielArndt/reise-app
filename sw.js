@@ -1,5 +1,5 @@
 // Offline-Speicher: alle Dateien werden beim Installieren geladen.
-const CACHE = "reise-d12c2570cc93";
+const CACHE = "reise-5cd1a246ea65";
 const FILES = ["./", "app.js", "data.enc.json", "icon-180.png", "icon-192.png", "icon-512.png", "index.html", "manifest.webmanifest", "style.css"];
 
 self.addEventListener("install", e => {
